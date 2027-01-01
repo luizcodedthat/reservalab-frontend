@@ -1,46 +1,60 @@
 # ReservaLab: frontend
 
-Interface do ReservaLab, o sistema de reserva de laboratórios e chamados que a gente fez para o IFPE Palmares. Foi construída em Vue 3 e conversa com a API do [reservalab-backend](https://github.com/luizcodedthat/reservalab-backend).
+Interface web do ReservaLab, sistema de reserva de laboratórios e de chamados de manutenção do IFPE Campus Palmares. Desenvolvida em Vue 3, consome a API do [reservalab-backend](https://github.com/luizcodedthat/reservalab-backend).
 
-Dá para ver o sistema no ar em [reservalab-frontend.netlify.app](https://reservalab-frontend.netlify.app).
+O projeto foi desenvolvido nas disciplinas Projeto de Desenvolvimento de Sistemas Web I e II, do curso de Análise e Desenvolvimento de Sistemas.
 
-## O que dá para fazer
+O sistema está disponível em [reservalab-frontend.netlify.app](https://reservalab-frontend.netlify.app).
 
-Cada perfil entra no próprio painel e vê só o que usa:
+## Funcionalidades
 
-- Alunos consultam os laboratórios e abrem chamados.
-- Professores também reservam e acompanham as próprias reservas.
-- Secretaria e técnicos cuidam do resto: laboratórios, usuários e as reservas de todo mundo.
+Cada perfil tem um painel próprio, com acesso às funções correspondentes:
 
-Na hora de reservar, dá para descrever o que você precisa e receber uma sugestão de laboratório feita por IA. O botão de chat no canto da tela responde dúvidas sobre o sistema.
+| Perfil | Funções |
+| --- | --- |
+| Aluno | Consulta de laboratórios e abertura de chamados |
+| Professor | Funções do aluno, mais criação e acompanhamento das próprias reservas |
+| Secretaria e técnico | Gestão de laboratórios, usuários, reservas e chamados |
 
-## Como rodar
+O formulário de reserva inclui uma sugestão de laboratório gerada por IA a partir da descrição da atividade. Um chat, também com IA, responde a dúvidas sobre o sistema.
 
-Você precisa do Node 20.19 ou mais novo (na linha 22, a partir do 22.12) e do [backend](https://github.com/luizcodedthat/reservalab-backend) rodando.
+## Como executar
 
-Crie um arquivo `.env` na raiz com o endereço da API:
+Requisitos: Node 20.19 ou superior (na versão 22, a partir da 22.12) e o [backend](https://github.com/luizcodedthat/reservalab-backend) em execução.
+
+Crie um arquivo `.env` na raiz do projeto com o endereço da API:
 
 ```bash
 VITE_API_URL=http://localhost:8080/api/
 ```
 
-Depois:
+Instale as dependências e inicie o servidor de desenvolvimento:
 
 ```bash
 npm install
 npm run dev
 ```
 
-O site abre em `http://localhost:5173`. Mantenha essa porta, porque é a que o backend libera para desenvolvimento.
+A aplicação fica disponível em `http://localhost:5173`, endereço liberado no CORS do backend.
 
-Para gerar a versão de produção, use `npm run build`. O resultado vai para a pasta `dist`.
+Para gerar a versão de produção na pasta `dist`:
 
-## Por dentro do código
+```bash
+npm run build
+```
 
-As telas ficam em `src/views` e chamam as stores do Pinia, em `src/stores`. Dali o pedido passa por `src/services` e chega em `src/api`, que faz as chamadas HTTP e coloca o token em cada uma.
+## Organização do código
 
-O projeto começou com o Firebase no lugar do backend. Ainda há arquivos daquela época em `src/firebase` e `src/services`, mas as telas não usam mais nenhum deles.
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/views` | Telas da aplicação |
+| `src/components` | Componentes reutilizados nas telas |
+| `src/stores` | Estado global, com Pinia |
+| `src/services` | Regras de acesso aos dados |
+| `src/api` | Chamadas HTTP e envio do token de autenticação |
 
-## Quem fez
+A primeira versão utilizava o Firebase. Os arquivos restantes dessa integração, em `src/firebase` e `src/services`, não são usados pelas telas atuais.
+
+## Autores
 
 [Luiz Eduardo](https://github.com/luizcodedthat) e [Lucas Lins](https://github.com/LucasLins13).
