@@ -2,6 +2,8 @@
 
 Interface web do ReservaLab, sistema de reserva de laboratórios e de chamados de manutenção do IFPE Campus Palmares. Desenvolvida em Vue 3, consome a API do [reservalab-backend](https://github.com/luizcodedthat/reservalab-backend).
 
+O projeto foi desenvolvido nas disciplinas Projeto de Desenvolvimento de Sistemas Web I e II, do curso de Análise e Desenvolvimento de Sistemas.
+
 O sistema está disponível em [reservalab-frontend.netlify.app](https://reservalab-frontend.netlify.app).
 
 ## Funcionalidades
