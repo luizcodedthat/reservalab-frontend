@@ -1,19 +1,19 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
-import { useReservationStore } from '@/stores/useReservationStore'
+import ReservationService from '@/services/ReservationService'
 import { useLabStore } from '@/stores/useLabStore'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { Calendar, ChevronLeft, ChevronRight, Clock } from 'lucide-vue-next'
 
-const reservationStore = useReservationStore()
-const labStore         = useLabStore()
-const auth             = useAuthStore()
+const labStore = useLabStore()
+const auth     = useAuthStore()
 
-onMounted(async () => {
-  await reservationStore.loadReservations()
-  await labStore.loadLabs()
-})
+const reservations = ref([])
+const loading      = ref(false)
+const loadError    = ref('')
+
+onMounted(() => labStore.loadLabs())
 
 // ─── Semana atual ─────────────────────────────────────────────────────────────
 const weekOffset = ref(0)
@@ -41,28 +41,51 @@ const weekLabel = computed(() => {
   return `${fmt(weekStart.value)} — ${fmt(last)}`
 })
 
+// Data local no formato da API (YYYY-MM-DD), sem passar por UTC
+function toDateStr(d) {
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day   = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
+// Busca as reservas da semana exibida e descarta respostas de semanas anteriores
+let lastRequest = 0
+async function loadWeek() {
+  const request = ++lastRequest
+  loading.value   = true
+  loadError.value = ''
+  try {
+    const data = await ReservationService.searchReservations({
+      dateFrom: toDateStr(weekDays.value[0]),
+      dateTo:   toDateStr(weekDays.value[6]),
+      size:     500,
+    })
+    if (request === lastRequest) reservations.value = data
+  } catch {
+    if (request !== lastRequest) return
+    reservations.value = []
+    loadError.value = 'Nao foi possivel carregar os horarios.'
+  } finally {
+    if (request === lastRequest) loading.value = false
+  }
+}
+
+watch(weekOffset, loadWeek, { immediate: true })
+
 const DIAS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab']
 
 // ─── Filtros ──────────────────────────────────────────────────────────────────
 const selectedStatus = ref('TODOS')
 const STATUS_OPTIONS = ['TODOS', 'APROVADA', 'PENDENTE', 'CANCELADA']
 
-// ─── Reservas filtradas por semana ────────────────────────────────────────────
-const isStudent   = computed(() => auth.user?.role === 'STUDENT')
+// ─── Reservas filtradas ───────────────────────────────────────────────────────
 const isProfessor = computed(() => auth.user?.role === 'PROFESSOR')
 
 const weekReservations = computed(() => {
-  const start = weekStart.value
-  const end   = new Date(weekDays.value[6]); end.setHours(23, 59, 59)
-
-  return reservationStore.reservations.filter(r => {
-    if (!r.date) return false
-    const d = new Date(r.date)
-    if (d < start || d > end) return false
-
+  return reservations.value.filter(r => {
     // Aluno vê apenas reservas do seu curso/turma (sem filtro de id por ora)
     // Professor vê apenas as suas
-    if (isProfessor.value && r.professorId !== auth.user?.id && r.userId !== auth.user?.id) return false
+    if (isProfessor.value && r.requestedByUserId !== auth.user?.id) return false
 
     if (selectedStatus.value !== 'TODOS') {
       const st = (r.status || '').toUpperCase()
@@ -77,11 +100,10 @@ const weekReservations = computed(() => {
 
 // ─── Agrupar por dia ─────────────────────────────────────────────────────────
 function reservationsForDay(dayDate) {
-  const dateStr = dayDate.toISOString().split('T')[0]
-  return weekReservations.value.filter(r => {
-    if (!r.date) return false
-    return new Date(r.date).toISOString().split('T')[0] === dateStr
-  }).sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
+  const dateStr = toDateStr(dayDate)
+  return weekReservations.value
+    .filter(r => r.reservationDate === dateStr)
+    .sort((a, b) => firstStart(a).localeCompare(firstStart(b)))
 }
 
 const isToday = (d) => {
@@ -99,14 +121,22 @@ function statusCfg(s) {
 }
 
 function labName(r) {
-  const lab = labStore.labs.find(l => l.id === r.laboratoryId || l.id === r.labId)
-  return lab?.name || r.labName || r.labId || `Lab ${r.laboratoryId}`
+  const lab = labStore.labs.find(l => l.id === r.laboratoryId)
+  return lab?.name || r.laboratoryName || `Lab ${r.laboratoryId}`
+}
+
+function sortedBlocks(r) {
+  return [...r.timeBlocks].sort((a, b) => a.startTime.localeCompare(b.startTime))
+}
+
+function firstStart(r) {
+  return sortedBlocks(r)[0]?.startTime ?? ''
 }
 
 function formatTime(r) {
-  if (r.startTime && r.endTime) return `${r.startTime} – ${r.endTime}`
-  if (r.date) return new Date(r.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  return ''
+  return sortedBlocks(r)
+    .map(b => `${b.startTime.slice(0, 5)} – ${b.endTime.slice(0, 5)}`)
+    .join(', ')
 }
 </script>
 
@@ -153,9 +183,11 @@ function formatTime(r) {
     </div>
 
     <!-- Loading -->
-    <div v-if="reservationStore.loading" class="loading-msg">
+    <div v-if="loading" class="loading-msg">
       <Clock :size="16" color="#94a3b8" /> Carregando horarios...
     </div>
+
+    <div v-else-if="loadError" class="loading-msg">{{ loadError }}</div>
 
     <!-- Grade semanal -->
     <div v-else class="week-grid">
@@ -186,9 +218,7 @@ function formatTime(r) {
               {{ formatTime(r) }}
             </div>
             <div class="res-lab">{{ labName(r) }}</div>
-            <div v-if="r.courseName || r.className" class="res-course">
-              {{ r.courseName || r.className }}
-            </div>
+            <div v-if="r.purpose" class="res-course">{{ r.purpose }}</div>
             <span class="res-status">{{ statusCfg(r.status).label }}</span>
           </div>
 

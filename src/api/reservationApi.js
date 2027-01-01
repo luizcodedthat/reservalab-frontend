@@ -25,9 +25,9 @@ export const reservationApi = {
   cancel: (id) =>
     http.delete(`reservations/${id}`),
 
-  // POST /reservations/search  (filtros)
+  // GET /reservations/search  (filtros)
   search: (filters) =>
-    http.get('reservations/search', filters),
+    http.get('reservations/search', { params: filters }),
 
   // DELETE /reservations/cancel-by-filter
   cancelByFilter: (filters) =>
